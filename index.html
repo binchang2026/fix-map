@@ -509,6 +509,10 @@ const CORE=0b11111; // 水電 空調 防水 修繕 設備安裝
 
 /* ===== structure strip ===== */
 /* ===== P1 find ===== */
+const API='https://script.google.com/macros/s/AKfycbwKZsSTsopNoKCana0ziFFDZX3ZM2zBA4vumgyV-wd9ucJQLGmZc9tewYpN45a2n4cMrQ/exec';
+const LINE_ADD='https://line.me/R/ti/p/@408igrzd';
+let CLAIMS={};
+fetch(API).then(r=>r.json()).then(j=>{(j.claims||[]).forEach(c=>{CLAIMS[String(c.id).replace(/^'/,'')]={phone:String(c.phone).replace(/^'/,''),areas:c.areas}});if(curView==='p1')renderFind()}).catch(()=>{});
 const PROB=[
  {n:'漏水抓漏',m:0b101,i:'<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>'},
  {n:'水管不通',m:0b1001,i:'<path d="M3 9h12v6H3zM15 11h6"/><path d="M7 9v6M11 9v6"/>'},
@@ -523,7 +527,7 @@ let favs=store.get('favs',[]),shown=30;
 function findList(){
  const pm=PROB[F.p].m;
  let L=R.filter(r=>(F.tab==='fav'?favs.includes(r[0]):(r[2]===F.d&&(r[4]&pm)))&&(!F.main||r[5]||F.tab==='fav')&&(!F.y5||(yrs(r)>=5))&&(!F.inv||r[9]));
- L.sort((a,b)=>(b[10]-a[10])||(b[5]-a[5])||((b[6]&&a[6])?((Math.min(yrs(b),30))-(Math.min(yrs(a),30))):(b[6]?1:-1)));
+ L.sort((a,b)=>((CLAIMS[b[0]]?1:0)-(CLAIMS[a[0]]?1:0))||(b[10]-a[10])||(b[5]-a[5])||((b[6]&&a[6])?((Math.min(yrs(b),30))-(Math.min(yrs(a),30))):(b[6]?1:-1)));
  return L;}
 function renderFind(){
  const L=findList();
@@ -531,7 +535,7 @@ function renderFind(){
  const sel=`<select data-dsel class="chip" aria-label="其他區">${DIST.map((d,i)=>`<option value="${i}" ${F.d===i?'selected':''}>${d}</option>`).join('')}</select>`;
  $('#find').innerHTML=`
  <div class="f-top">${F.tab==='fav'?`<h3>我的師傅名單</h3><p class="small">${favs.length} 家，存在這台裝置</p>`:`
-  <h3>哪裡壞了？</h3>
+  <div style="display:flex;align-items:center;gap:8px"><h3>哪裡壞了？</h3><a class="btn" style="margin-left:auto;text-decoration:none;font-size:12px;background:#06C755;color:#fff" href="${LINE_ADD}" target="_blank" rel="noopener">師傅認領／LINE 報修</a></div>
   <div class="row">${topD}${sel}</div>
   <div class="prob">${PROB.map((p,i)=>`<button class="${F.p===i?'on':''}" data-p="${i}"><svg viewBox="0 0 24 24">${p.i}</svg>${p.n}</button>`).join('')}</div>`}
   <div class="tg"><label><input type="checkbox" data-k="main" ${F.main?'checked':''}>只看主業</label><label><input type="checkbox" data-k="y5" ${F.y5?'checked':''}>年資 5 年以上</label><label><input type="checkbox" data-k="inv" ${F.inv?'checked':''}>有開發票</label></div>
@@ -540,10 +544,10 @@ function renderFind(){
  <div class="list" id="flist">${L.length?L.slice(0,shown).map((r,i)=>cardHTML(r,i)).join('')+(L.length>shown?`<button class="btn more" data-more>再看 30 家</button>`:''):`<div class="empty">${F.tab==='fav'?'還沒有收藏。到「找師傅」點星號加入。':'這個條件沒有業者，取消上面的勾選試試。'}</div>`}</div>
  <div class="tabbar"><button class="${F.tab==='find'?'on':''}" data-tab="find"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>找師傅</button><button class="${F.tab==='fav'?'on':''}" data-tab="fav"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>收藏 ${favs.length}</button></div>`;
 }
-function cardHTML(r,i){const y=yrs(r);return `<div class="card" style="animation-delay:${Math.min(i,12)*30}ms"><div class="nm">${esc(r[1])}<span class="yr">${y===null?'':y<1?'未滿1年':y+' 年'}</span></div>
+function cardHTML(r,i){const y=yrs(r),cl=CLAIMS[r[0]];return `<div class="card" style="animation-delay:${Math.min(i,12)*30}ms"><div class="nm">${esc(r[1])}<span class="yr">${y===null?'':y<1?'未滿1年':y+' 年'}</span></div>
  <div class="ad">${esc(DIST[r[2]]+r[3])}</div>
- <div class="tags">${r[10]?'<span class="tag pick">Google 好評</span>':''}${tagsOf(r[4]).map(t=>`<span class="tag">${t}</span>`).join('')}${r[5]?'':'<span class="tag side">兼營</span>'}</div>
- <div class="acts"><a href="${gq(r)}" target="_blank" rel="noopener">查電話</a><a href="${gm(r)}" target="_blank" rel="noopener">地圖</a><button class="star ${favs.includes(r[0])?'on':''}" data-fav="${r[0]}">${favs.includes(r[0])?'已收藏':'收藏'}</button></div></div>`}
+ <div class="tags">${cl?'<span class="tag pick">已認領</span>':''}${r[10]?'<span class="tag pick">Google 好評</span>':''}${tagsOf(r[4]).map(t=>`<span class="tag">${t}</span>`).join('')}${r[5]?'':'<span class="tag side">兼營</span>'}</div>
+ ${cl?`<div class="ad" style="color:var(--ink)">電話 <b class="num" style="font-size:16px">${esc(cl.phone)}</b>${cl.areas?'・服務區 '+esc(cl.areas):''}</div>`:''}<div class="acts">${cl?`<a href="tel:${esc(cl.phone)}">打電話</a>`:`<a href="${gq(r)}" target="_blank" rel="noopener">查電話</a>`}<a href="${gm(r)}" target="_blank" rel="noopener">地圖</a><button class="star ${favs.includes(r[0])?'on':''}" data-fav="${r[0]}">${favs.includes(r[0])?'已收藏':'收藏'}</button></div></div>`}
 $('#find').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
  if(t.dataset.d){F.d=+t.dataset.d;shown=30}else if(t.dataset.p){F.p=+t.dataset.p;shown=30}else if(t.dataset.tab){F.tab=t.dataset.tab;shown=30}else if(t.dataset.more!==undefined){shown+=30}
  else if(t.dataset.fav){const id=t.dataset.fav;favs=favs.includes(id)?favs.filter(x=>x!==id):[...favs,id];store.set('favs',favs);}
@@ -878,15 +882,11 @@ addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)
  if(e.key==='ArrowRight'&&cur<V.length-1)location.hash='#'+role+'-'+V[cur+1][0];if(e.key==='ArrowLeft'&&cur>0)location.hash='#'+role+'-'+V[cur-1][0];if(e.key==='Escape'){if($('#picker').classList.contains('on')&&role)picker(false);else closePanel()}});
 
 /* ----- 師傅：登入（示意） ----- */
-function renderLogin(){const a=store.get('pro_auth',null);
- $('#loginp').innerHTML=a?`<div class="cl"><span class="eyebrow">已登入（示意）</span><h3>歡迎，${esc(a.name)}</h3><p class="small">用 ${a.p==='line'?'LINE':'Google'} 帳號登入。下一步：認領你的店，客人才找得到你的電話。</p>
-  <div class="pubcard"><b>${C.step===4&&C.id?'✓ 已認領：'+esc((R.find(x=>x[0]===C.id)||[])[1]||''):'還沒認領店家'}</b><p class="small">${C.step===4?'可以到「接案單」看代管業者派來的工作。':'認領只要 4 步，約 1 分鐘。'}</p></div>
-  <a class="btn solid" href="#pro-card" style="text-align:center;text-decoration:none">${C.step===4?'看我的名片':'開始認領'}</a><button class="btn" data-logout>登出</button></div>`
- :`<div class="cl"><span class="eyebrow">水電師傅專區</span><h3>登入後認領你的店</h3><p class="small">不用另外記帳號密碼，用你平常的 LINE 或 Google 就能登入。</p>
-  <button class="lgbtn line" data-lg="line"><svg viewBox="0 0 24 24"><path d="M12 3C6.5 3 2 6.6 2 11c0 3.9 3.5 7.2 8.3 7.9.3.1.8.2.9.5.1.3.1.7 0 1l-.1.9c0 .3-.2 1 .9.5s5.8-3.4 7.9-5.9C21.3 14.4 22 12.8 22 11c0-4.4-4.5-8-10-8z" fill="currentColor"/></svg>用 LINE 登入</button>
-  <button class="lgbtn google" data-lg="google"><svg viewBox="0 0 24 24"><path d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z" fill="#4285F4"/><path d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z" fill="#34A853"/><path d="M6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1a10 10 0 0 0 0 9.2z" fill="#FBBC05"/><path d="M12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10C7.2 7.7 9.4 6 12 6z" fill="#EA4335"/></svg>用 Google 登入</button>
-  <p class="small">示意版：按下去不會真的連到 LINE 或 Google，只是模擬登入後的畫面。</p>
-  <div class="note glass"><h4>登入後可以做什麼</h4><p>認領店家、留手機和 LINE、勾服務區和專長、接收代管業者派來的工單。</p></div></div>`;}
+function renderLogin(){
+ $('#loginp').innerHTML=`<div class="cl"><span class="eyebrow">水電師傅專區</span><h3>用 LINE 認領你的店</h3><p class="small">不用帳號密碼。加「修繕師傅地圖」LINE 好友，傳「我是師傅」，照著問答 1 分鐘完成。</p>
+  <a class="lgbtn line" href="${LINE_ADD}" target="_blank" rel="noopener" style="text-decoration:none"><svg viewBox="0 0 24 24"><path d="M12 3C6.5 3 2 6.6 2 11c0 3.9 3.5 7.2 8.3 7.9.3.1.8.2.9.5.1.3.1.7 0 1l-.1.9c0 .3-.2 1 .9.5s5.8-3.4 7.9-5.9C21.3 14.4 22 12.8 22 11c0-4.4-4.5-8-10-8z" fill="currentColor"/></svg>加 LINE 好友：@408igrzd</a>
+  <div class="note glass"><h4>認領步驟</h4><p>1. 傳「我是師傅」<br>2. 輸入統一編號或店名<br>3. 留手機、服務區<br>4. 同意公開 → 網站立即顯示你的電話</p></div>
+  <div class="note glass"><h4>為什麼要認領</h4><p>房東和包租代管業者找師傅時，已認領的店排在最前面，還能直接打電話給你。</p></div></div>`;}
 $('#loginp').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.lg){store.set('pro_auth',{p:b.dataset.lg,name:b.dataset.lg==='line'?'LINE 用戶（示意）':'Google 用戶（示意）'});renderLogin()}
  else if(b.dataset.logout!==undefined){store.set('pro_auth',null);renderLogin()}});
